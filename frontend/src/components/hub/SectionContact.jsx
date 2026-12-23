@@ -6,6 +6,14 @@ import { useHubSection, getIn } from './useHubSection';
 import { usePlayer } from '../../context/PlayerContext';
 import { countContact, HUB_TARGETS } from '../../utils/hubCompletion';
 
+// The first one keeps the name it always had, so records saved before there were three still
+// read. The CV maker reads these same three keys.
+const REFERENCES = [
+  { key: 'reference', title: 'First person' },
+  { key: 'reference2', title: 'Second person, if you have one' },
+  { key: 'reference3', title: 'Third person, if you have one' },
+];
+
 /**
  * How a club reaches him, and which mailbox we send from.
  *
@@ -17,6 +25,12 @@ export function SectionContact({ adminMode, overrideData, adminDocId, adminNotes
   const { data, set, setPath, readOnly } = useHubSection('contact', { adminMode, overrideData });
   const context = usePlayer();
   const record = adminMode ? overrideData : context.playerData;
+
+  // The next person appears once the one before him has a name. Anyone already saved always
+  // shows, so clearing a name can never hide the rest of what the player wrote.
+  const started = (key) => ['name', 'role', 'club', 'contact'].some((k) => String(getIn(data, [key, k]) || '').trim());
+  const people = REFERENCES.filter(({ key }, i) => i === 0 || started(key)
+    || (!readOnly && String(getIn(data, [REFERENCES[i - 1].key, 'name']) || '').trim()));
 
   return (
     <SectionShell
@@ -148,7 +162,7 @@ export function SectionContact({ adminMode, overrideData, adminDocId, adminNotes
           <p className="text-[13px] text-ink-muted mt-1 leading-relaxed">
             A coach, a manager, a scout. Someone who has watched you play and would pick up
             the phone. One name on your CV that a club can ring is worth more than a whole
-            page of adjectives.
+            page of adjectives. You can add up to three people.
           </p>
         </div>
         <ChoiceField
@@ -160,44 +174,53 @@ export function SectionContact({ adminMode, overrideData, adminDocId, adminNotes
           ]}
         />
 
-        {data.hasReference === 'yes' && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <TextField
-              label="His name"
-              value={getIn(data, ['reference', 'name'])}
-              onChange={(v) => setPath(['reference', 'name'], v)}
-              readOnly={readOnly}
-            />
-            <TextField
-              label="What is he to you?"
-              value={getIn(data, ['reference', 'role'])}
-              onChange={(v) => setPath(['reference', 'role'], v)}
-              readOnly={readOnly}
-              placeholder="My coach for three years"
-            />
-            <TextField
-              label="Which club?"
-              value={getIn(data, ['reference', 'club'])}
-              onChange={(v) => setPath(['reference', 'club'], v)}
-              readOnly={readOnly}
-            />
-            <TextField
-              label="How does a club reach him?"
-              value={getIn(data, ['reference', 'contact'])}
-              onChange={(v) => setPath(['reference', 'contact'], v)}
-              readOnly={readOnly}
-              hint="A phone number or an email. Ask him first."
-            />
+        {data.hasReference === 'yes' && people.map(({ key, title }) => (
+          <div key={key} className="space-y-3">
+            {people.length > 1 && (
+              <h4 className="text-[13px] font-semibold text-ink-muted">{title}</h4>
+            )}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <TextField
+                label="His name"
+                value={getIn(data, [key, 'name'])}
+                onChange={(v) => setPath([key, 'name'], v)}
+                readOnly={readOnly}
+              />
+              <TextField
+                label="What is he to you?"
+                value={getIn(data, [key, 'role'])}
+                onChange={(v) => setPath([key, 'role'], v)}
+                readOnly={readOnly}
+                placeholder="My coach for three years"
+              />
+              <TextField
+                label="Which club?"
+                value={getIn(data, [key, 'club'])}
+                onChange={(v) => setPath([key, 'club'], v)}
+                readOnly={readOnly}
+              />
+              <TextField
+                label="How does a club reach him?"
+                value={getIn(data, [key, 'contact'])}
+                onChange={(v) => setPath([key, 'contact'], v)}
+                readOnly={readOnly}
+                hint="A phone number or an email. Ask him first."
+              />
+            </div>
           </div>
-        )}
+        ))}
       </div>
 
       <div className="rounded-xl bg-black/20 border border-white/[0.07] p-4 space-y-4">
         <div>
           <h3 className="text-sm font-semibold text-ink">Your mum, dad, or whoever is paying</h3>
           <p className="text-[13px] text-ink-muted mt-1 leading-relaxed">
-            They get one short email on a Monday with what we did that week. Only fill this in if
-            you ticked that permission in the section above.
+            They get one short email on a Monday with what we did that week. If you are 18 or
+            over, only fill this in if you ticked that permission in the section above.
+          </p>
+          <p className="text-[13px] text-ink-muted mt-2 leading-relaxed">
+            Are you under 18? Then always fill this in. Their name and email also go on your CV,
+            so a club can talk to them. Ask them first.
           </p>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
