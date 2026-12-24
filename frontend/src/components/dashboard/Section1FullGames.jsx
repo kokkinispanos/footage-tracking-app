@@ -44,6 +44,7 @@ export function Section1FullGames({ adminMode, overrideData, adminDocId, adminNo
 
   // Two short pages instead of eleven boxes in one scroll: the game, then him in it.
   const [page, setPage] = useState(1);
+  const [opened, setOpened] = useState(null);     // the game as it was when he opened the form
   const put = (key) => (value) => setForm((f) => ({ ...f, [key]: value }));
 
   const openAdd = () => {
@@ -51,7 +52,7 @@ export function Section1FullGames({ adminMode, overrideData, adminDocId, adminNo
     setForm({ ...BLANK, positionPlayed: POSITIONS.includes(usual) ? usual : '' });
     setEditingId(null); setPage(1); setIsOpen(true);
   };
-  const openEdit = (item) => { setForm({ ...BLANK, ...item }); setEditingId(item.id); setPage(1); setIsOpen(true); };
+  const openEdit = (item) => { setForm({ ...BLANK, ...item }); setOpened(item); setEditingId(item.id); setPage(1); setIsOpen(true); };
 
   const save = (e) => {
     e.preventDefault();
@@ -60,9 +61,12 @@ export function Section1FullGames({ adminMode, overrideData, adminDocId, adminNo
     // it. An old copy written back from here would delete the ones he added since.
     const { moments: _moments, ...facts } = form;
     const entry = { ...facts, link: normalizeUrl(form.link), label: form.opponent.trim() ? `vs ${form.opponent.trim()}` : form.label };
+    // Only what he changed in this form goes in, so it never undoes something newer.
+    const was = { ...BLANK, ...opened };
+    const changed = Object.fromEntries(Object.entries(entry).filter(([k, v]) => v !== was[k]));
     updateSection('fullGames', (list = []) => (
       editingId
-        ? list.map((g) => (g.id === editingId ? { ...g, ...entry, id: editingId } : g))
+        ? list.map((g) => (g.id === editingId ? { ...g, ...changed, id: editingId } : g))
         : [...list, { ...entry, id: uuidv4() }]
     ));
     setIsOpen(false);

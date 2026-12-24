@@ -69,6 +69,9 @@ export function momentMissing(m) {
   return gaps;
 }
 
+/** Only the year or only the month. Older games hold a date in words, and that stays fine. */
+const HALF_MONTH = /^(\d{4}-|-\d{2})$/;
+
 /** The MUST facts of a game that are still empty, in his words. */
 export function factsMissing(game) {
   const g = game || {};
@@ -76,12 +79,13 @@ export function factsMissing(game) {
     !isValidUrl(g.link) && 'the link',
     !text(g.opponent) && 'who you played against',
     !text(g.level) && 'the level',
-    !text(g.date) && 'the month',
+    (!text(g.date) || HALF_MONTH.test(text(g.date))) && 'the month',
     !text(g.shirtNumber) && 'your shirt number',
     !(text(g.kitShirt) && text(g.kitShorts) && text(g.kitSocks)) && 'your kit colours',
     !text(g.positionPlayed) && 'your position',
-    !text(g.linkOpen) && 'if the link opens for everyone',
-    !(text(g.filmedBy) && text(g.filmUse)) && 'who filmed it and if we can use it',
+    !['yes', 'no'].includes(text(g.linkOpen)) && 'if the link opens for everyone',
+    !text(g.filmedBy) && 'who filmed it',
+    !['yes', 'no'].includes(text(g.filmUse)) && 'if we can use the film (ask the person who filmed it)',
   ].filter(Boolean);
 }
 

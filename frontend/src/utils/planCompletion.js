@@ -28,6 +28,8 @@ export function fieldFilled(f, value) {
     case 'ticks':
     case 'countries': return asList(value).length > 0;
     case 'rows': return asRows(value).some((row) => asText(row[f.columns[0].key]));
+    case 'month': return /^\d{4}-\d{2}/.test(asText(value));
+    case 'date': return /^\d{4}-\d{2}-\d{2}/.test(asText(value));
     default: return asText(value).length > 0;
   }
 }

@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { LifeBuoy, Download, CloudOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -91,10 +91,18 @@ function Tabs({ tab, onTab, stats }) {
 
 export function Dashboard() {
   const { user, logout, resendVerification, refreshUser } = useAuth();
-  const { playerData, loading, notFound, saveStatus } = usePlayer();
+  const { playerData, loading, notFound, saveStatus, updateSection } = usePlayer();
   const online = useOnlineStatus();
   const durable = useDurableOffline();
   const [tab, setTab] = useState('footage');
+
+  // He took his health yes back. If another device was offline then and still sends an old
+  // answer afterwards, it goes too. The promise was "we delete them".
+  const body = playerData?.playerCard?.body;
+  const leftover = body?.declined === true && Object.keys(body).length > 1;
+  useEffect(() => {
+    if (leftover) updateSection('playerCard', (card) => ({ ...card, body: { declined: true } }));
+  }, [leftover, updateSection]);
 
   // `scroll-mt-24` on each anchor keeps the sticky header off the heading. The tab has to
   // change before the element exists, so the scroll waits a frame.

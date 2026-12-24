@@ -58,7 +58,7 @@ npm run dev
 Then http://localhost:5173. (`npm run dev` and `node dev.mjs` do the same thing; the second one
 works from any directory.)
 
-Build: `npm run build`. Lint: `npm run lint`. Deploying the frontend is a push to `main` —
+Build: `npm run build`. Lint: `npm run lint`. Checks: `npm test` (in `frontend/`). Deploying the frontend is a push to `main` —
 Vercel builds `frontend/`.
 
 **Rules are not deployed by a push.** They live in the Firebase console. See `MIGRATION.md`.
@@ -120,7 +120,7 @@ comment saying they work is not evidence.
 
 ## What the player actually sees
 
-Two tabs. **My footage** is the five sections of links he sends us. **About me** is the five
+Three tabs. **My game plan** (since 2026-12-24, CHECKPOINT 8) is the big one-time list of questions. **My footage** is the five sections of links he sends us. **About me** is the five
 about him: who he is, his numbers, how we reach him, his finished work, and where he is already
 online. Ten sections in one scroll is a wall, and a wall is where a sixteen year old on a phone
 gives up.

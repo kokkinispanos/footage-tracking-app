@@ -3,6 +3,7 @@ import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../services/firebase';
 import { dbService, PLAYER_OWNED_KEYS } from '../services/db';
 import { useAuth } from './AuthContext';
+import { sectionChanges } from '../utils/sectionDiff';
 
 const PlayerContext = createContext();
 
@@ -14,7 +15,7 @@ const PlayerContext = createContext();
  *     and the other device's work vanished. Now we listen (`onSnapshot`), so a clip added
  *     on the phone appears on the laptop by itself.
  *  2. It wrote the WHOLE document on every change, password and role included. Now only
- *     the section that actually changed is written.
+ *     the places that actually changed are written.
  *
  * While a section has an unsaved local edit it is "dirty": incoming remote data is applied
  * to every OTHER section, never on top of what the player is typing right now.
@@ -30,6 +31,10 @@ export function PlayerProvider({ children }) {
   const dirtyRef = useRef(new Set());
   const timersRef = useRef({});
   const latestRef = useRef(null);
+  // The newest record from the server, and per section what it looked like when he started
+  // typing. The difference between that and his screen is what gets sent. See sectionDiff.js.
+  const remoteRef = useRef(null);
+  const baseRef = useRef({});
   // Which record `latestRef` is holding. A debounced save fires long after it was scheduled
   // and reads the value out of that shared ref, so without this stamp a timer left over from
   // one account could write the next account's data into the first one's document.
@@ -71,6 +76,7 @@ export function PlayerProvider({ children }) {
       (snap) => {
         if (!snap.exists()) return;
         const remote = { id: snap.id, ...snap.data() };
+        remoteRef.current = remote;
         setData((local) => {
           if (!local) {
             latestRef.current = remote;
@@ -92,6 +98,8 @@ export function PlayerProvider({ children }) {
       setData(null);
       latestRef.current = null;
       latestDocIdRef.current = null;
+      remoteRef.current = null;
+      baseRef.current = {};
       // A different record (or none) is about to load: the old one's dirty marks and edit
       // counters mean nothing now. Timers already in flight still finish against the docId
       // they captured, which is what we want — an unsaved edit should still reach the server.
@@ -100,16 +108,26 @@ export function PlayerProvider({ children }) {
     };
   }, [docId]);
 
+  /** Send what changed in one section since the last time it was sent. */
+  const sendSection = useCallback((id, key) => {
+    const before = baseRef.current[key];
+    const value = latestRef.current?.[key];
+    const changes = sectionChanges(before, value, remoteRef.current?.[key]);
+    // From here on this is the starting point: the next save sends only what comes after it.
+    baseRef.current[key] = value;
+    return dbService.savePlayerChanges(id, key, changes).catch((err) => {
+      if (latestDocIdRef.current === id) baseRef.current[key] = before;
+      throw err;
+    });
+  }, []);
+
   // 3. If the tab closes mid-edit, push whatever is still pending.
   useEffect(() => {
     const flush = () => {
       if (latestDocIdRef.current !== docId) return;
       for (const key of Object.keys(timersRef.current)) {
         clearTimeout(timersRef.current[key]);
-        const value = latestRef.current?.[key];
-        if (docId && value !== undefined) {
-          dbService.savePlayerSections(docId, { [key]: value }).catch(() => {});
-        }
+        if (docId && latestRef.current?.[key] !== undefined) sendSection(docId, key).catch(() => {});
         // The mark has to go too. He switches apps, comes back an hour later, and until he
         // types again this section would keep refusing every update from his other device.
         dirtyRef.current.delete(key);
@@ -125,7 +143,7 @@ export function PlayerProvider({ children }) {
       window.removeEventListener('pagehide', flush);
       document.removeEventListener('visibilitychange', onHide);
     };
-  }, [docId]);
+  }, [docId, sendSection]);
 
   // 4. Stamp that he opened it, at most once an hour.
   //    This is what makes "who has gone quiet?" answerable on the admin side. It is thrown
@@ -198,6 +216,7 @@ export function PlayerProvider({ children }) {
     }
     if (!docId) return;
 
+    if (!dirtyRef.current.has(sectionKey)) baseRef.current[sectionKey] = latestRef.current?.[sectionKey];
     dirtyRef.current.add(sectionKey);
     setSaveStatus('saving');
 
@@ -217,9 +236,9 @@ export function PlayerProvider({ children }) {
       // A different record is loaded now. Whatever is in the shared ref belongs to that
       // one, and writing it here would put one player's answers in another's document.
       if (latestDocIdRef.current !== docId) return;
-      const value = latestRef.current?.[sectionKey];
       try {
-        await dbService.savePlayerSections(docId, { [sectionKey]: value });
+        await sendSection(docId, sectionKey);
+        if (latestDocIdRef.current !== docId) return;
 
         // He kept typing while this write was in the air. Do NOT clear the dirty flag or
         // the timer handle: the flag is the only thing stopping the snapshot for THIS
@@ -230,6 +249,14 @@ export function PlayerProvider({ children }) {
 
         dirtyRef.current.delete(sectionKey);
         delete timersRef.current[sectionKey];
+        // While he was typing we kept the other device's changes in this section off his
+        // screen. Show them now. His own edit is already in there.
+        setData((prev) => {
+          if (!prev || !remoteRef.current || dirtyRef.current.has(sectionKey)) return prev;
+          const next = { ...prev, [sectionKey]: remoteRef.current[sectionKey] };
+          latestRef.current = next;
+          return next;
+        });
         if (dirtyRef.current.size === 0) {
           setSaveStatus('saved');
           setTimeout(() => setSaveStatus((s) => (s === 'saved' ? 'idle' : s)), 2000);
@@ -238,7 +265,7 @@ export function PlayerProvider({ children }) {
         setSaveStatus('error');
       }
     }, 700);
-  }, [docId]);
+  }, [docId, sendSection]);
 
   const loading = !!user && (!resolved || (!!docId && !data));
   const notFound = resolved && target.missing;

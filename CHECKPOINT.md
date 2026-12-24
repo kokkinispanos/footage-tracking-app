@@ -727,3 +727,20 @@ takes imported or custom uids, authorize on `resource.data.ownerUid` instead.
 - `buildEverythingBundle` with no `authUid` throws; with unreadable files it reports 5 `failed`,
   0 `missing`, and stamps the README incomplete.
 - The CV template's hostile-input test above.
+
+
+## 2026-12-23: three references + the parent line (tower, commit b156ca8, live)
+- `SectionContact.jsx` only. `contact.reference` stays the first one; `contact.reference2` and `contact.reference3` are new. The next person appears once the one before has a name; saved people always show.
+- New text for under-18s: a parent's name and email also go on the CV. Panos's yes, 23 Dec 2026.
+- `firestore.rules` unchanged (contact only has to be a map). Lint and build clean, 18 screen checks (desktop, phone, coach view). Rule tests not rerun: no Java on the tower, no rule changed.
+- The CV is made by `DELIVERY COACH\CV MAKER`, it reads the "Everything, in one file" zip.
+
+## Checkpoint 8: My game plan, match facts, best moments (2026-12-24, tower)
+Panos approved questions A1 to H9 (`DELIVERY COACH\HIGHLIGHTS MAKER\QUESTIONS_FOR_THE_APP_DRAFT.md`): ask once, never again.
+- **Third tab "My game plan"**: `utils/planCatalog.js` is the list of questions, `planCompletion.js` says what counts as answered, `PlanTab.jsx` + `PlanFields.jsx` draw it. A new question = one entry in the catalog.
+- **Every full game** now holds the match facts and his best moments: `utils/gameFacts.js`, `GameMoments.jsx`. A game is "ready to cut" with every fact, 5 good moments and 2 in defence. The action words are the reel tool's own words, do not rename the values.
+- **Stored inside keys that exist** (`fullGames`, `playerCard`, `contact`, `identity`), so `firestore.rules` did not change.
+- **Health answers (`playerCard.body`)** open after his yes, and a named parent's yes under 18 or without a birthday. Taking the yes back deletes them. They are in NO export, not even his own.
+- **"About me" stays 29** (journey step 269 checks it). The two new counters sit beside it, so everybody's percentage dropped on the day this went live.
+- `npm test` in `frontend/`: checks without a browser or Firebase. Run it before every push.
+- `firestore` rule tests not rerun: no Java on the tower, no rule changed.

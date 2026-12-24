@@ -14,6 +14,9 @@ import { cn } from '../../utils/cn';
 const box = "bg-black/30 border border-white/10 rounded-xl px-3 py-3 text-ink focus:outline-none "
   + "focus:ring-2 focus:ring-brand/40 focus:border-brand/60 transition-all min-w-0";
 
+/** What is stored, letter for letter. asText() trims, and in a box that eats the space he just typed. */
+const raw = (v) => (typeof v === 'string' || typeof v === 'number' ? String(v) : '');
+
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
   'September', 'October', 'November', 'December'];
 
@@ -21,7 +24,7 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
  * A month and a year, as two menus.
  * Not <input type="month">: Safari and Firefox on a computer show that as an empty text box.
  */
-export function MonthField({ label, value, onChange, readOnly, hint, from = -12, to = 6 }) {
+export function MonthField({ label, ariaLabel = label || 'Date', value, onChange, readOnly, hint, from = -12, to = 6 }) {
   const id = useId();
   const m = /^(\d{4})?-(\d{2})?/.exec(asText(value));
   const year = m?.[1] || '';
@@ -38,11 +41,11 @@ export function MonthField({ label, value, onChange, readOnly, hint, from = -12,
     <div className="flex flex-col gap-1.5">
       {label && <label htmlFor={id} className="text-[13px] font-medium text-ink-muted">{label}</label>}
       <div className="flex gap-2">
-        <select id={id} aria-label={`${label || 'Date'}, month`} value={month} onChange={(e) => put(year, e.target.value)} className={cn(box, 'flex-1')}>
+        <select id={id} aria-label={`${ariaLabel}, month`} value={month} onChange={(e) => put(year, e.target.value)} className={cn(box, 'flex-1')}>
           <option value="" className="bg-elevated">Month</option>
           {MONTHS.map((name, i) => <option key={name} value={String(i + 1).padStart(2, '0')} className="bg-elevated">{name}</option>)}
         </select>
-        <select aria-label={`${label || 'Date'}, year`} value={year} onChange={(e) => put(e.target.value, month)} className={cn(box, 'w-28')}>
+        <select aria-label={`${ariaLabel}, year`} value={year} onChange={(e) => put(e.target.value, month)} className={cn(box, 'w-28')}>
           <option value="" className="bg-elevated">Year</option>
           {years.map((y) => <option key={y} value={y} className="bg-elevated">{y}</option>)}
         </select>
@@ -66,7 +69,7 @@ function RowsField({ field, value, onChange, readOnly }) {
         <div key={asText(row.id) || at} className="rounded-xl bg-black/25 border border-white/[0.07] p-3.5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {field.columns.map((c) => {
-              const shared = { label: c.label, value: asText(row[c.key]), readOnly, onChange: (v) => change(at, c.key, v) };
+              const shared = { label: c.label, value: raw(row[c.key]), readOnly, onChange: (v) => change(at, c.key, v) };
               const wide = c.wide ? 'sm:col-span-2' : undefined;
               if (c.type === 'select') return <SelectField key={c.key} {...shared} options={c.options} className={wide} />;
               if (c.type === 'month') return <MonthField key={c.key} {...shared} />;
@@ -123,11 +126,11 @@ function CountriesField({ field, value, onChange, readOnly }) {
   );
 }
 
-function TicksField({ field, value, onChange, readOnly }) {
+function TicksField({ field, value, onChange, readOnly, name }) {
   const chosen = asList(value);
   if (readOnly) return <TextField label={field.label} value={chosen.join(', ')} readOnly />;
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-2" role="group" aria-label={field.label || name}>
       {field.options.map((o) => {
         const on = chosen.includes(o);
         return (
@@ -167,13 +170,13 @@ export function ParentConsentField({ label, why, value, onChange, readOnly }) {
 }
 
 /** Draws one field of a question, whatever kind it is. */
-export function PlanField({ field, value, onChange, readOnly }) {
-  const shared = { label: field.label, value: asText(value), onChange, readOnly };
+export function PlanField({ field, value, onChange, readOnly, name }) {
+  const shared = { label: field.label, ariaLabel: field.label || name, value: raw(value), onChange, readOnly };
   switch (field.type) {
     case 'choice': return <ChoiceField {...shared} options={field.options} />;
     case 'area': return <TextArea {...shared} rows={field.rows || 3} placeholder={field.placeholder} />;
     case 'month': return <MonthField {...shared} />;
-    case 'ticks': return <TicksField field={field} value={value} onChange={onChange} readOnly={readOnly} />;
+    case 'ticks': return <TicksField field={field} name={name} value={value} onChange={onChange} readOnly={readOnly} />;
     case 'countries': return <CountriesField field={field} value={value} onChange={onChange} readOnly={readOnly} />;
     case 'rows': return <RowsField field={field} value={value} onChange={onChange} readOnly={readOnly} />;
     case 'consent': return <ConsentField label={field.label} why={field.why} value={value} onChange={onChange} readOnly={readOnly} />;

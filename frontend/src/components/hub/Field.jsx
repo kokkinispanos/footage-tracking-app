@@ -43,7 +43,7 @@ function ReadOnlyValue({ value, empty = 'Not filled in yet' }) {
 
 /** A one-line answer. */
 export function TextField({
-  label, hint, value, onChange, readOnly, placeholder, type = 'text',
+  label, ariaLabel, hint, value, onChange, readOnly, placeholder, type = 'text',
   unit, className, inputMode,
 }) {
   const id = useId();
@@ -59,6 +59,7 @@ export function TextField({
       <div className="relative">
         <input
           id={id}
+          aria-label={label ? undefined : ariaLabel}
           type={type}
           inputMode={inputMode}
           value={value ?? ''}
@@ -77,7 +78,7 @@ export function TextField({
 }
 
 /** A longer answer. */
-export function TextArea({ label, hint, value, onChange, readOnly, placeholder, rows = 4, className }) {
+export function TextArea({ label, ariaLabel, hint, value, onChange, readOnly, placeholder, rows = 4, className }) {
   const id = useId();
   if (readOnly) {
     return (
@@ -92,6 +93,7 @@ export function TextArea({ label, hint, value, onChange, readOnly, placeholder, 
     <Wrapper id={id} label={label} hint={hint} filled={!!value} className={className}>
       <textarea
         id={id}
+        aria-label={label ? undefined : ariaLabel}
         rows={rows}
         value={value ?? ''}
         placeholder={placeholder}
@@ -103,7 +105,7 @@ export function TextArea({ label, hint, value, onChange, readOnly, placeholder, 
 }
 
 /** Pick one from a list. */
-export function SelectField({ label, hint, value, onChange, readOnly, options, placeholder = 'Pick one', className }) {
+export function SelectField({ label, ariaLabel, hint, value, onChange, readOnly, options, placeholder = 'Pick one', className }) {
   const id = useId();
   const chosen = options.find((o) => (o.value ?? o) === value);
   if (readOnly) {
@@ -117,6 +119,7 @@ export function SelectField({ label, hint, value, onChange, readOnly, options, p
     <Wrapper id={id} label={label} hint={hint} filled={!!value} className={className}>
       <select
         id={id}
+        aria-label={label ? undefined : ariaLabel}
         value={value ?? ''}
         onChange={(e) => onChange(e.target.value)}
         className={boxStyles}
@@ -135,7 +138,7 @@ export function SelectField({ label, hint, value, onChange, readOnly, options, p
  * Pick one, shown as buttons.
  * For short lists where seeing all the answers at once is quicker than opening a menu.
  */
-export function ChoiceField({ label, hint, value, onChange, readOnly, options, className }) {
+export function ChoiceField({ label, ariaLabel, hint, value, onChange, readOnly, options, className }) {
   const chosen = options.find((o) => o.value === value);
   if (readOnly) {
     return (
@@ -146,11 +149,12 @@ export function ChoiceField({ label, hint, value, onChange, readOnly, options, c
   }
   return (
     <Wrapper label={label} hint={hint} filled={!!value} className={className}>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2" role="group" aria-label={label || ariaLabel}>
         {options.map((o) => (
           <button
             key={o.value}
             type="button"
+            aria-pressed={value === o.value}
             onClick={() => onChange(value === o.value ? '' : o.value)}
             className={cn(
               'px-4 py-2.5 rounded-xl text-sm border transition-all min-h-[44px]',

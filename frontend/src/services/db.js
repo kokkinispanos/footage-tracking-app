@@ -1,4 +1,5 @@
 import { db } from './firebase';
+import { REMOVED } from '../utils/sectionDiff';
 import {
   collection, doc, setDoc, getDoc, getDocs, updateDoc, onSnapshot,
   query, where, deleteField, FieldPath, serverTimestamp,
@@ -110,17 +111,16 @@ export const dbService = {
 
   /**
    * Save the player's own changes.
-   * Writes ONLY the sections that changed, and only sections he is allowed to own,
-   * so two devices editing different sections no longer overwrite each other.
+   * Writes ONLY the places inside a section that changed (utils/sectionDiff.js), all of them in
+   * one go, and only in sections he is allowed to own. So two devices can work in the same
+   * section, and an old copy on one of them can never bring back what the other deleted.
    */
-  async savePlayerSections(docId, patch) {
-    const clean = {};
-    for (const key of Object.keys(patch || {})) {
-      if (PLAYER_OWNED_KEYS.includes(key)) clean[key] = patch[key];
-    }
-    if (Object.keys(clean).length === 0) return;
-    clean.updatedAt = serverTimestamp();
-    await updateDoc(doc(db, 'players', docId), clean);
+  async savePlayerChanges(docId, sectionKey, changes) {
+    if (!PLAYER_OWNED_KEYS.includes(sectionKey) || !changes?.length) return;
+    const pairs = changes.flatMap(({ path, value }) => [
+      new FieldPath(sectionKey, ...path), value === REMOVED ? deleteField() : value,
+    ]);
+    await updateDoc(doc(db, 'players', docId), ...pairs, new FieldPath('updatedAt'), serverTimestamp());
   },
 
   /**

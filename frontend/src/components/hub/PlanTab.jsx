@@ -56,7 +56,7 @@ function Question({ q, record, write, readOnly }) {
           <div className={cn('grid grid-cols-1 gap-3', q.fields.length > 1 && 'sm:grid-cols-2')}>
             {q.fields.filter((f) => fieldShows(f, record)).map((f) => (
               <div key={f.path.join('.')} className={cn(!['text', 'email', 'tel', 'date'].includes(f.type) && 'sm:col-span-2')}>
-                <PlanField field={f} value={readField(q, f, record)} readOnly={readOnly} onChange={(v) => write([q.section, ...f.path], v)} />
+                <PlanField field={f} name={q.label} value={readField(q, f, record)} readOnly={readOnly} onChange={(v) => write([q.section, ...f.path], v)} />
               </div>
             ))}
           </div>
@@ -91,7 +91,7 @@ function HealthGate({ record, write, readOnly }) {
       if (ok) write(['playerCard', 'body'], { declined: true });
       return;
     }
-    write(['playerCard', 'body'], { ...getIn(record, ['playerCard', 'body'], {}), [key]: v, declined: false });
+    write(['playerCard', 'body'], (body) => ({ ...(body || {}), [key]: v, declined: false }));
   };
 
   return (
@@ -155,7 +155,9 @@ export function PlanTab({ adminMode = false, overrideData = null, adminDocId, ad
 
   const write = ([section, ...path], value) => {
     if (adminMode) return;
-    context.updateSection(section, (current) => setIn(current, path, value));
+    // A function gets the newest stored value, never the copy that is on the screen.
+    context.updateSection(section, (current) => (
+      setIn(current, path, typeof value === 'function' ? value(getIn(current, path, null)) : value)));
   };
 
   const go = (key) => {
