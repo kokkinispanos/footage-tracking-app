@@ -317,6 +317,7 @@ export function Account() {
           <p className="text-xs text-ink-faint leading-relaxed">
             The list is the easy one to read. Every link, sorted, with what is still missing at
             the bottom. The raw file is everything exactly how we keep it.
+            Your health answers are not in any of these files. They stay in the app.
           </p>
         </Panel>
       </main>

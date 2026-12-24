@@ -27,6 +27,7 @@ import { SectionPlayerCard } from '../components/hub/SectionPlayerCard';
 import { SectionContact } from '../components/hub/SectionContact';
 import { SectionDeliverables } from '../components/hub/SectionDeliverables';
 import { SectionPlatforms } from '../components/hub/SectionPlatforms';
+import { PlanTab } from '../components/hub/PlanTab';
 
 /** Shown when a signed-in player has no record yet: an old account waiting to be linked. */
 function AwaitingRecord({ email, onLogout }) {
@@ -52,16 +53,17 @@ function AwaitingRecord({ email, onLogout }) {
 }
 
 /**
- * Two tabs, not one long page.
+ * Three tabs, not one long page.
  *
  * Ten sections in one scroll is a wall, and a wall is where a sixteen year old on a phone
  * gives up. The split is the one he already has in his head: the footage he sends us, and
- * everything else about him.
+ * everything else about him. The third holds the questions we used to ask one by one.
  */
 function Tabs({ tab, onTab, stats }) {
   const buttons = [
     { key: 'footage', label: 'My footage', done: stats.footage.done, total: stats.footage.total },
     { key: 'about', label: 'About me', done: stats.hub.done, total: stats.hub.total },
+    { key: 'plan', label: 'My game plan', done: stats.plan.done, total: stats.plan.total },
   ];
 
   return (
@@ -71,7 +73,7 @@ function Tabs({ tab, onTab, stats }) {
           key={b.key}
           onClick={() => onTab(b.key)}
           className={cn(
-            'flex-1 rounded-xl px-4 py-3 text-sm transition-all min-h-[52px]',
+            'flex-1 min-w-0 rounded-xl px-2 sm:px-4 py-3 text-[13px] sm:text-sm transition-all min-h-[52px]',
             tab === b.key
               ? 'bg-brand-sheen text-white font-medium shadow-glow'
               : 'text-ink-muted hover:text-ink hover:bg-white/[0.05]',
@@ -165,7 +167,9 @@ export function Dashboard() {
 
         <Tabs tab={tab} onTab={setTab} stats={stats} />
 
-        {tab === 'footage' ? (
+        {tab === 'plan' ? (
+          <div id="game-plan" className="scroll-mt-24"><PlanTab /></div>
+        ) : tab === 'footage' ? (
           <div className="space-y-5">
             <div id="full-games" className="scroll-mt-24"><Section1FullGames /></div>
             <div id="top-clips" className="scroll-mt-24"><Section2TopClips /></div>
@@ -184,11 +188,14 @@ export function Dashboard() {
         )}
       </main>
 
-      <SectionNav
-        items={tab === 'footage' ? FOOTAGE_NAV : ABOUT_NAV}
-        stats={stats}
-        onGo={goTo}
-      />
+      {/* My game plan has its own list of topics at the top, so no bar there. */}
+      {tab !== 'plan' && (
+        <SectionNav
+          items={tab === 'footage' ? FOOTAGE_NAV : ABOUT_NAV}
+          stats={stats}
+          onGo={goTo}
+        />
+      )}
     </div>
   );
 }

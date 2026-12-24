@@ -4,6 +4,8 @@ import { lastActiveMs, lastSavedMs, fullDate } from './activity';
 import { UPLOAD_SLOTS, UPLOAD_SLOT_KEYS } from './hubCatalog';
 import { PLAYER_OWNED_KEYS } from '../services/db';
 import { fileService } from '../services/files';
+import { buildAnswerSheet } from './planCompletion';
+import { GAME_LEVELS, gameName, showDate, gameState, momentsOf, actionLabel, momentMissing } from './gameFacts';
 import { makeZip, dataUrlToBytes, extensionFor } from './zip';
 
 /**
@@ -47,6 +49,29 @@ export function missingList(playerData) {
   return gaps;
 }
 
+/** What the editor needs to find him in one game, and the moments he marked. */
+function gameLines(g) {
+  const out = [];
+  const say = (label, value) => { if (value) out.push(`${label}: ${value}`); };
+  say('level', GAME_LEVELS.find((l) => l.value === g.level)?.label);
+  say('his number', g.shirtNumber);
+  say('kit', [g.kitShirt && `${g.kitShirt} shirt`, g.kitShorts && `${g.kitShorts} shorts`, g.kitSocks && `${g.kitSocks} socks`].filter(Boolean).join(', '));
+  say('spot him by', g.spotMe);
+  say('played', g.positionPlayed);
+  say('minutes', (g.fromMinute || g.toMinute) && `${g.fromMinute || '?'} to ${g.toMinute || '?'}`);
+  say('score', g.score);
+  say('filmed by', g.filmedBy);
+  const { ready, blocked, facts } = gameState(g);
+  if (blocked) out.push(`*** DO NOT USE: ${blocked} ***`);
+  if (facts.length) out.push(`still missing: ${facts.join(', ')}`);
+  momentsOf(g).forEach((m) => {
+    const gaps = momentMissing(m);
+    out.push(`  ${String(m.time || '?').padEnd(8)} ${actionLabel(m.action)}  ${m.stars || '?'} stars${m.endedWell === 'no' ? '  (did not end well)' : ''}${m.where ? `  ·  ${m.where}` : ''}${gaps.length ? `  ·  missing ${gaps.join(', ')}` : ''}`);
+  });
+  out.push(ready ? 'READY TO CUT' : 'not ready to cut yet');
+  return out;
+}
+
 /**
  * The readable one. This is the file that gets forwarded to an editor, so every link is on
  * its own line with nothing wrapped around it — links that are hard to select are links that
@@ -71,11 +96,12 @@ export function buildLinkSheet(playerData) {
 
   // 1 -------------------------------------------------------------- full games
   out.push(heading(`1. FULL GAME RECORDINGS  (${stats.counts.fullGames}/${TARGETS.fullGames})`));
-  const games = Array.isArray(p.fullGames) ? p.fullGames : [];
+  const games = Array.isArray(p.fullGames) ? p.fullGames.filter((g) => g && typeof g === 'object') : [];
   if (games.length === 0) out.push('  (none yet)');
   games.forEach((g, i) => {
-    out.push(`  ${i + 1}. ${g.label || 'Untitled game'}${g.date ? `  ·  ${g.date}` : ''}`);
+    out.push(`  ${i + 1}. ${gameName(g)}${g.date ? `  ·  ${showDate(g.date)}` : ''}`);
     out.push(`     ${g.link || '(no link)'}`);
+    gameLines(g).forEach((l) => out.push(`     ${l}`));
     if (g.notes) out.push(`     note: ${g.notes}`);
   });
   out.push(line());
@@ -159,6 +185,12 @@ export function buildRawJson(playerData) {
   EXPORT_KEYS.forEach((key) => {
     if (source[key] !== undefined) rest[key] = source[key];
   });
+  // Health answers never leave the app, in no file, for nobody. He was promised that when he
+  // said yes. Everything else on the card is his CV and goes along.
+  if (rest.playerCard && typeof rest.playerCard === 'object') {
+    rest.playerCard = { ...rest.playerCard };
+    delete rest.playerCard.body;
+  }
   const savedMs = lastSavedMs(playerData);
   return JSON.stringify(
     {
@@ -255,6 +287,7 @@ export async function buildEverythingBundle(playerData, { onProgress } = {}) {
   const entries = [
     { name: 'hub-data.json', bytes: enc(buildRawJson(playerData)) },
     { name: 'footage-links.txt', bytes: enc(buildLinkSheet(playerData)) },
+    { name: 'answers.txt', bytes: enc(buildAnswerSheet(playerData)) },
   ];
 
   const included = [];
@@ -313,7 +346,10 @@ function bundleReadme(playerData, included, missing, failed) {
     '                   This is the file to read first. It holds his identity,',
     '                   his numbers, his seasons, his contacts, his platforms',
     '                   and his finished links.',
-    'footage-links.txt  The same footage as a flat list, for the editor.',
+    'footage-links.txt  The same footage as a flat list, for the editor, with his',
+    '                   best moments in every game.',
+    'answers.txt        My game plan, question by question, in plain words.',
+    '                   His health answers are in none of these files.',
     'files/             The documents he uploaded.',
     '',
   ];

@@ -1,6 +1,8 @@
 import { calculateCompletion, TOTAL_TARGET, nextStep } from './completion';
 import { getIn } from './nested';
 import { CONSENTS, PLATFORMS, isEuEea } from './hubCatalog';
+import { countPlan, firstOpenScreen } from './planCompletion';
+import { countReadyGames, firstUnreadyGame, gameName, READY_GAMES_TARGET } from './gameFacts';
 
 /**
  * What "done" means for the five sections about the player himself.
@@ -136,8 +138,12 @@ export const HUB_SECTION_LABELS = {
 export function calculateEverything(record) {
   const footage = calculateCompletion(record);
   const hub = calculateHub(record);
-  const done = footage.done + hub.done;
-  const total = TOTAL_TARGET + HUB_TOTAL;
+  // Two more counters since 2026-12-24. They sit beside the footage and the "About me" sums and
+  // never inside them: the journey step that says "29 of 29 on About me" has to stay true.
+  const plan = countPlan(record);
+  const moments = Math.min(countReadyGames(record), READY_GAMES_TARGET);
+  const done = footage.done + hub.done + plan.done + moments;
+  const total = TOTAL_TARGET + HUB_TOTAL + plan.total + READY_GAMES_TARGET;
   const percent = Math.min(100, Math.round((done / total) * 100));
 
   let tone = 'error';
@@ -152,8 +158,13 @@ export function calculateEverything(record) {
   }));
 
   return {
-    footage, hub, done, total, percent, tone,
-    sections: [...footage.sections, ...hubSections],
+    footage, hub, plan, moments, done, total, percent, tone,
+    sections: [
+      ...footage.sections,
+      { key: 'moments', count: moments, target: READY_GAMES_TARGET, complete: moments >= READY_GAMES_TARGET },
+      ...hubSections,
+      { key: 'plan', count: plan.done, target: plan.total, complete: plan.done >= plan.total },
+    ],
   };
 }
 
@@ -166,9 +177,20 @@ export function calculateEverything(record) {
  */
 export function nextThing(record) {
   const footage = nextStep(record);
+  // A game without his moments cannot become a video, so finish the one he started before we
+  // ask for the next one. He still has it fresh in his head.
+  const unready = firstUnreadyGame(record);
+  if (unready && countReadyGames(record) < READY_GAMES_TARGET) {
+    return {
+      done: false, tab: 'footage', anchor: 'full-games',
+      title: `Finish this game: ${gameName(unready)}`,
+      body: 'Tell us what you wore and your best moments, with the time on the video. Your highlight video is made from those moments.',
+    };
+  }
   if (!footage.done) return { ...footage, tab: 'footage' };
 
   const c = hubCounts(record);
+  const openTopic = firstOpenScreen(record);
   const steps = [
     !filled(getIn(record, ['identity', 'dateOfBirth'])) && {
       tab: 'about', anchor: 'identity',
@@ -209,6 +231,11 @@ export function nextThing(record) {
       tab: 'about', anchor: 'contact',
       title: 'Finish your contact details',
       body: 'Phone, Instagram, whoever is paying, and whether you have an agent or a coach who would speak for you. A club that likes you needs a way through.',
+    },
+    openTopic && {
+      tab: 'plan', anchor: 'game-plan',
+      title: `My game plan: ${openTopic.title}`,
+      body: 'Answer these once and we never have to ask you again. One topic at a time is fine.',
     },
   ].filter(Boolean);
 

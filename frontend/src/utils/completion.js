@@ -100,12 +100,12 @@ export function nextStep(playerData) {
     counts.fullGames === 0 && {
       anchor: 'full-games',
       title: 'Start with one full game',
-      body: 'A whole match, not a clip. Everything your editor cuts comes from these, so this is the one that unblocks the rest.',
+      body: 'A whole match, not a clip. Your video is made from these, so this is the one that unblocks the rest.',
     },
     counts.fullGames < TARGETS.fullGames && {
       anchor: 'full-games',
       title: `Add ${TARGETS.fullGames - counts.fullGames} more full game${TARGETS.fullGames - counts.fullGames === 1 ? '' : 's'}`,
-      body: 'Different opponents if you can. Three gives your editor enough to find your best minutes.',
+      body: 'Different opponents if you can. You mark your best moments in each one, and three games give us enough for a good video.',
     },
     counts.topThreeClips < TARGETS.topThreeClips && {
       anchor: 'top-clips',

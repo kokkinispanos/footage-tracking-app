@@ -26,6 +26,7 @@ import { SectionPlayerCard } from '../components/hub/SectionPlayerCard';
 import { SectionContact } from '../components/hub/SectionContact';
 import { SectionDeliverables } from '../components/hub/SectionDeliverables';
 import { SectionPlatforms } from '../components/hub/SectionPlatforms';
+import { PlanTab } from '../components/hub/PlanTab';
 import { ReadinessPanel } from '../components/hub/ReadinessPanel';
 
 export function AdminPlayerDetail() {
@@ -349,6 +350,7 @@ export function AdminPlayerDetail() {
           <SectionContact {...shared} />
           <SectionDeliverables {...shared} />
           <SectionPlatforms {...shared} />
+          <PlanTab {...shared} />
         </div>
       </main>
     </div>

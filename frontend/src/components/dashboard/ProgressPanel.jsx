@@ -7,11 +7,13 @@ const LABELS = {
   skillClips: 'Skill clips',
   photos: 'Photos',
   driveFolder: 'Drive folder',
+  moments: 'Games ready to cut',
   identity: 'Who you are',
   playerCard: 'Your numbers',
   contact: 'Contact',
   deliverables: 'Finished stuff',
   platforms: 'Online',
+  plan: 'My game plan',
 };
 
 const BAR_TONE = {
@@ -54,7 +56,7 @@ export function ProgressPanel({ stats }) {
           />
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5">
           {stats.sections.map((s) => (
             <div
               key={s.key}

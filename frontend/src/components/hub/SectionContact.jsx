@@ -219,8 +219,9 @@ export function SectionContact({ adminMode, overrideData, adminDocId, adminNotes
             over, only fill this in if you ticked that permission in the section above.
           </p>
           <p className="text-[13px] text-ink-muted mt-2 leading-relaxed">
-            Are you under 18? Then always fill this in. Their name and email also go on your CV,
-            so a club can talk to them. Ask them first.
+            Are you under 18? Then always fill this in. If they say yes, their name, email and phone
+            also go on your CV and at the end of your video, so a club can talk to them. They give
+            that yes on the "My game plan" tab.
           </p>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -235,6 +236,13 @@ export function SectionContact({ adminMode, overrideData, adminDocId, adminNotes
             value={getIn(data, ['parent', 'email'])}
             onChange={(v) => setPath(['parent', 'email'], v)}
             readOnly={readOnly} type="email"
+          />
+          <TextField
+            label="Their phone"
+            value={getIn(data, ['parent', 'phone'])}
+            onChange={(v) => setPath(['parent', 'phone'], v)}
+            readOnly={readOnly} type="tel" inputMode="tel"
+            hint="Start with the country code, like +44 or +30."
           />
         </div>
       </div>
