@@ -1,7 +1,8 @@
 import { db } from './firebase';
 import { REMOVED } from '../utils/sectionDiff';
+import { planWrite } from '../utils/sectionSaver';
 import {
-  collection, doc, setDoc, getDoc, getDocs, updateDoc, onSnapshot,
+  collection, doc, setDoc, getDoc, getDocs, updateDoc, onSnapshot, runTransaction,
   query, where, deleteField, FieldPath, serverTimestamp,
 } from 'firebase/firestore';
 
@@ -110,17 +111,29 @@ export const dbService = {
   },
 
   /**
-   * Save the player's own changes.
-   * Writes ONLY the places inside a section that changed (utils/sectionDiff.js), all of them in
-   * one go, and only in sections he is allowed to own. So two devices can work in the same
-   * section, and an old copy on one of them can never bring back what the other deleted.
+   * Save the player's own changes in one section.
+   *
+   * Reads the newest record and writes his changes on top of THAT, in one transaction: if
+   * another device saves in between, Firestore runs it again. `base` is the section before his
+   * edit, `local` after it. Gives back the section as it is on the server now. Needs a
+   * connection; without one it throws, and utils/sectionSaver.js keeps the change and tries again.
    */
-  async savePlayerChanges(docId, sectionKey, changes) {
-    if (!PLAYER_OWNED_KEYS.includes(sectionKey) || !changes?.length) return;
-    const pairs = changes.flatMap(({ path, value }) => [
-      new FieldPath(sectionKey, ...path), value === REMOVED ? deleteField() : value,
-    ]);
-    await updateDoc(doc(db, 'players', docId), ...pairs, new FieldPath('updatedAt'), serverTimestamp());
+  async savePlayerSection(docId, sectionKey, base, local, isCancelled = () => false) {
+    if (!PLAYER_OWNED_KEYS.includes(sectionKey)) throw new Error('not his section');
+    const ref = doc(db, 'players', docId);
+    return runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      if (isCancelled()) throw new Error('too late');
+      if (!snap.exists()) throw new Error('no record');
+      const { changes, value } = planWrite(sectionKey, base, local, snap.data()[sectionKey]);
+      if (changes.length) {
+        const pairs = changes.flatMap(({ path, value: v }) => [
+          new FieldPath(sectionKey, ...path), v === REMOVED ? deleteField() : v,
+        ]);
+        tx.update(ref, ...pairs, new FieldPath('updatedAt'), serverTimestamp());
+      }
+      return value;
+    });
   },
 
   /**

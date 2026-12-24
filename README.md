@@ -31,6 +31,7 @@ frontend/
     services/db.js         The player's RECORD. Found by authUid, never by email.
     context/AuthContext     The signed-in user, from Firebase on every load.
     context/PlayerContext   The record, kept live with onSnapshot, saved one section at a time.
+    utils/sectionSaver.js  Saving: his changes on top of the newest copy, a queue until the server said yes.
     hooks/useOnlineStatus   Whether to tell him he is offline. Never used to decide what to save.
     utils/catalog.js        Positions, skill categories, photo types. ONE source of truth.
     utils/completion.js     ONE completion formula + the single "do this next" instruction.

@@ -28,9 +28,9 @@ export const app = initializeApp(firebaseConfig);
  * Firestore, with an on-device cache.
  *
  * Why this and not `getFirestore(app)`: a player films at a ground on bad wifi. Without a
- * cache, a paste that fails to reach the server is simply lost and he has no idea. With it,
- * Firestore writes to IndexedDB first, tells the app it succeeded, and sends it when the
- * connection returns — even if he closes the tab and comes back tomorrow.
+ * cache the hub would not even open there. His own unsent answers wait in a queue of our own
+ * (utils/sectionSaver.js + utils/outbox.js), and are sent when the connection returns, even if
+ * he closes the tab and comes back tomorrow.
  *
  * `persistentMultipleTabManager` because he will have the hub open on his phone and his
  * laptop, and two tabs sharing one cache must not fight over it.

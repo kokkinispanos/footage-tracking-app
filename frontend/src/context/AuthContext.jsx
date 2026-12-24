@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { authService } from '../services/auth';
 import { dbService } from '../services/db';
+import { flushAll, forgetAll } from '../utils/sectionSaver';
 
 const AuthContext = createContext();
 
@@ -67,6 +68,11 @@ export function AuthProvider({ children }) {
   }, []);
 
   const logout = useCallback(async () => {
+    // His last answers go first: after signing out this page may not write them any more.
+    if (!await flushAll()) {
+      if (!window.confirm('Your last answers are not saved yet. If you sign out now, they are gone. Sign out anyway?')) return;
+      forgetAll();
+    }
     try {
       await authService.logout();
     } catch (err) {

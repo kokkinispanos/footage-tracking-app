@@ -10,7 +10,8 @@ function SaveIndicator({ status, online, durable }) {
   if (!online) {
     // Two different truths. Claiming the first one when the second is true is how a player
     // closes his tab believing his work is safe when it is about to vanish.
-    return durable ? (
+    // 'held': a health answer waits. Those are never written on the phone.
+    return durable && !['held', 'saving-held'].includes(status) ? (
       <span className="flex items-center gap-1.5 text-[11px] text-warning bg-warning/10 border border-warning/25 px-2.5 py-1 rounded-full">
         <CloudOff className="w-3 h-3" /> Offline, saved on your phone
       </span>
@@ -20,7 +21,7 @@ function SaveIndicator({ status, online, durable }) {
       </span>
     );
   }
-  if (status === 'saving') {
+  if (status === 'saving' || status === 'saving-held') {
     return (
       <span className="flex items-center gap-1.5 text-[11px] text-brand-light bg-brand/10 border border-brand/20 px-2.5 py-1 rounded-full">
         <Loader2 className="w-3 h-3 animate-spin" /> Saving
@@ -34,10 +35,10 @@ function SaveIndicator({ status, online, durable }) {
       </span>
     );
   }
-  if (status === 'error') {
+  if (status === 'error' || status === 'held') {
     return (
       <span className="flex items-center gap-1.5 text-[11px] text-error bg-error/10 border border-error/20 px-2.5 py-1 rounded-full">
-        <AlertTriangle className="w-3 h-3" /> Not saved
+        <AlertTriangle className="w-3 h-3" /> Not saved yet, trying again
       </span>
     );
   }

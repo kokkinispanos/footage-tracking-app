@@ -3,7 +3,8 @@ import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../services/firebase';
 import { dbService, PLAYER_OWNED_KEYS } from '../services/db';
 import { useAuth } from './AuthContext';
-import { sectionChanges } from '../utils/sectionDiff';
+import { createSaver } from '../utils/sectionSaver';
+import { openOutbox } from '../utils/outbox';
 
 const PlayerContext = createContext();
 
@@ -15,10 +16,10 @@ const PlayerContext = createContext();
  *     and the other device's work vanished. Now we listen (`onSnapshot`), so a clip added
  *     on the phone appears on the laptop by itself.
  *  2. It wrote the WHOLE document on every change, password and role included. Now only
- *     the places that actually changed are written.
+ *     the places that actually changed are written, on top of the newest copy.
  *
- * While a section has an unsaved local edit it is "dirty": incoming remote data is applied
- * to every OTHER section, never on top of what the player is typing right now.
+ * Saving itself lives in utils/sectionSaver.js. While a section has an edit that is not saved
+ * yet, incoming data is applied to every OTHER section, never on top of what he is typing.
  */
 export function PlayerProvider({ children }) {
   const { user } = useAuth();
@@ -28,20 +29,10 @@ export function PlayerProvider({ children }) {
   const [data, setData] = useState(null);       // the document contents
   const [saveStatus, setSaveStatus] = useState('idle');
 
-  const dirtyRef = useRef(new Set());
-  const timersRef = useRef({});
+  const saverRef = useRef(null);
+  // What is on his screen, and whose record it is. Always changed together, through `show`.
   const latestRef = useRef(null);
-  // The newest record from the server, and per section what it looked like when he started
-  // typing. The difference between that and his screen is what gets sent. See sectionDiff.js.
-  const remoteRef = useRef(null);
-  const baseRef = useRef({});
-  // Which record `latestRef` is holding. A debounced save fires long after it was scheduled
-  // and reads the value out of that shared ref, so without this stamp a timer left over from
-  // one account could write the next account's data into the first one's document.
-  const latestDocIdRef = useRef(null);
-  // How many edits each section has had. A save that finishes after a newer edit has
-  // started must not report itself as the current one — see updateSection.
-  const editSeqRef = useRef({});
+  const show = useCallback((record) => { latestRef.current = record; setData(record); }, []);
 
   // 1. Find his document: id = auth uid for new records, an older uuid for legacy ones.
   useEffect(() => {
@@ -63,87 +54,66 @@ export function PlayerProvider({ children }) {
   const resolved = !!user && target?.uid === user.uid;
   const docId = resolved ? target.docId : null;
 
-  // 2. Stay subscribed to it.
+  // 2. Stay subscribed to it, with one saver for this record.
   useEffect(() => {
     if (!docId) return undefined;
+    let gone = false;
+    let unsubscribe = () => {};
+    let saver = null;
 
-    // The Set is never replaced, only emptied — captured here so the cleanup is not reading
-    // a ref at teardown time, which is the thing the exhaustive-deps rule warns about.
-    const dirty = dirtyRef.current;
+    openOutbox(docId).then((box) => {
+      if (gone) return;
+      saver = createSaver({
+        box,
+        commit: (key, base, local, isCancelled) => dbService.savePlayerSection(docId, key, base, local, isCancelled),
+        onStatus: setSaveStatus,
+        // His edit is in, together with what another device did in the same section. Show both.
+        onSaved: (key, value) => { if (latestRef.current?.id === docId) show({ ...latestRef.current, [key]: value }); },
+      });
+      saver.start();
+      saverRef.current = { docId, saver };
 
-    const unsubscribe = onSnapshot(
-      doc(db, 'players', docId),
-      (snap) => {
-        if (!snap.exists()) return;
-        const remote = { id: snap.id, ...snap.data() };
-        remoteRef.current = remote;
-        setData((local) => {
-          if (!local) {
-            latestRef.current = remote;
-            latestDocIdRef.current = docId;
-            return remote;
+      let restored = false;
+      unsubscribe = onSnapshot(
+        doc(db, 'players', docId),
+        (snap) => {
+          if (gone || !snap.exists()) return;
+          const next = { id: snap.id, ...snap.data() };
+          if (latestRef.current) {
+            for (const key of PLAYER_OWNED_KEYS) if (saver.has(key)) next[key] = latestRef.current[key];
           }
-          const merged = { ...remote };
-          for (const key of dirty) merged[key] = local[key];
-          latestRef.current = merged;
-          latestDocIdRef.current = docId;
-          return merged;
-        });
-      },
-      () => setSaveStatus('error'),
-    );
-
-    return () => {
-      unsubscribe();
-      setData(null);
-      latestRef.current = null;
-      latestDocIdRef.current = null;
-      remoteRef.current = null;
-      baseRef.current = {};
-      // A different record (or none) is about to load: the old one's dirty marks and edit
-      // counters mean nothing now. Timers already in flight still finish against the docId
-      // they captured, which is what we want — an unsaved edit should still reach the server.
-      dirty.clear();
-      editSeqRef.current = {};
-    };
-  }, [docId]);
-
-  /** Send what changed in one section since the last time it was sent. */
-  const sendSection = useCallback((id, key) => {
-    const before = baseRef.current[key];
-    const value = latestRef.current?.[key];
-    const changes = sectionChanges(before, value, remoteRef.current?.[key]);
-    // From here on this is the starting point: the next save sends only what comes after it.
-    baseRef.current[key] = value;
-    return dbService.savePlayerChanges(id, key, changes).catch((err) => {
-      if (latestDocIdRef.current === id) baseRef.current[key] = before;
-      throw err;
+          if (!restored) { restored = true; Object.assign(next, saver.restore(next)); }
+          show(next);
+        },
+        () => setSaveStatus('error'),
+      );
     });
-  }, []);
 
-  // 3. If the tab closes mid-edit, push whatever is still pending.
-  useEffect(() => {
-    const flush = () => {
-      if (latestDocIdRef.current !== docId) return;
-      for (const key of Object.keys(timersRef.current)) {
-        clearTimeout(timersRef.current[key]);
-        if (docId && latestRef.current?.[key] !== undefined) sendSection(docId, key).catch(() => {});
-        // The mark has to go too. He switches apps, comes back an hour later, and until he
-        // types again this section would keep refusing every update from his other device.
-        dirtyRef.current.delete(key);
-      }
-      timersRef.current = {};
-    };
-    // `pagehide` alone is not enough on a phone: switching apps often fires only
-    // `visibilitychange`, and the tab may never come back.
-    const onHide = () => { if (document.visibilityState === 'hidden') flush(); };
+    // Send at once when he leaves the page, and when the connection comes back. `pagehide`
+    // alone is not enough on a phone: switching apps often fires only `visibilitychange`.
+    const flush = () => { saver?.flush(); };
     window.addEventListener('pagehide', flush);
-    document.addEventListener('visibilitychange', onHide);
+    window.addEventListener('online', flush);
+    document.addEventListener('visibilitychange', flush);
+
     return () => {
+      gone = true;
       window.removeEventListener('pagehide', flush);
-      document.removeEventListener('visibilitychange', onHide);
+      window.removeEventListener('online', flush);
+      document.removeEventListener('visibilitychange', flush);
+      unsubscribe();
+      saver?.stop();
+      saverRef.current = null;
+      show(null);
     };
-  }, [docId, sendSection]);
+  }, [docId, show]);
+
+  // "Saved" is only news for two seconds.
+  useEffect(() => {
+    if (saveStatus !== 'saved') return undefined;
+    const timer = setTimeout(() => setSaveStatus((s) => (s === 'saved' ? 'idle' : s)), 2000);
+    return () => clearTimeout(timer);
+  }, [saveStatus]);
 
   // 4. Stamp that he opened it, at most once an hour.
   //    This is what makes "who has gone quiet?" answerable on the admin side. It is thrown
@@ -214,58 +184,13 @@ export function PlayerProvider({ children }) {
       console.warn(`Refusing to write "${sectionKey}" — not a player-owned section.`);
       return;
     }
-    if (!docId) return;
-
-    if (!dirtyRef.current.has(sectionKey)) baseRef.current[sectionKey] = latestRef.current?.[sectionKey];
-    dirtyRef.current.add(sectionKey);
-    setSaveStatus('saving');
-
-    // Stamp this edit. Everything below compares against it when the write comes back.
-    const seq = (editSeqRef.current[sectionKey] || 0) + 1;
-    editSeqRef.current[sectionKey] = seq;
-
-    setData((prev) => {
-      if (!prev) return prev;
-      const next = { ...prev, [sectionKey]: updaterFn(prev[sectionKey]) };
-      latestRef.current = next;
-      return next;
-    });
-
-    clearTimeout(timersRef.current[sectionKey]);
-    timersRef.current[sectionKey] = setTimeout(async () => {
-      // A different record is loaded now. Whatever is in the shared ref belongs to that
-      // one, and writing it here would put one player's answers in another's document.
-      if (latestDocIdRef.current !== docId) return;
-      try {
-        await sendSection(docId, sectionKey);
-        if (latestDocIdRef.current !== docId) return;
-
-        // He kept typing while this write was in the air. Do NOT clear the dirty flag or
-        // the timer handle: the flag is the only thing stopping the snapshot for THIS
-        // write — which carries the older value — from landing on top of what he has
-        // typed since, and the handle is what the pagehide flush uses to push the newer
-        // edit if he closes the tab. Clearing either here silently loses the newer edit.
-        if (editSeqRef.current[sectionKey] !== seq) return;
-
-        dirtyRef.current.delete(sectionKey);
-        delete timersRef.current[sectionKey];
-        // While he was typing we kept the other device's changes in this section off his
-        // screen. Show them now. His own edit is already in there.
-        setData((prev) => {
-          if (!prev || !remoteRef.current || dirtyRef.current.has(sectionKey)) return prev;
-          const next = { ...prev, [sectionKey]: remoteRef.current[sectionKey] };
-          latestRef.current = next;
-          return next;
-        });
-        if (dirtyRef.current.size === 0) {
-          setSaveStatus('saved');
-          setTimeout(() => setSaveStatus((s) => (s === 'saved' ? 'idle' : s)), 2000);
-        }
-      } catch {
-        setSaveStatus('error');
-      }
-    }, 700);
-  }, [docId, sendSection]);
+    const current = latestRef.current;
+    if (!docId || current?.id !== docId || saverRef.current?.docId !== docId) return;
+    const before = current[sectionKey];
+    const after = updaterFn(before);
+    show({ ...current, [sectionKey]: after });
+    saverRef.current.saver.edit(sectionKey, before, after);
+  }, [docId, show]);
 
   const loading = !!user && (!resolved || (!!docId && !data));
   const notFound = resolved && target.missing;
