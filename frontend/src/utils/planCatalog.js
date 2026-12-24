@@ -111,7 +111,7 @@ export const PLAN_SCREENS = [
         ],
       },
       {
-        id: 'F2', must: true, section: 'playerCard',
+        id: 'F2', must: true, section: 'playerCard', none: 'I did not finish it',
         label: 'When did you finish high school, or when will you?',
         hint: 'College rules start counting from this month.',
         fields: [{ path: ['school', 'finishedHighSchool'], type: 'month' }],
@@ -479,7 +479,7 @@ export const PLAN_SCREENS = [
         ],
       },
       {
-        id: 'H7', must: true, section: 'playerCard',
+        id: 'H7', must: true, section: 'playerCard', none: 'I am not on social media',
         label: 'Your Instagram, TikTok and the rest',
         fields: [{
           path: ['you', 'socialsChecked'], type: 'consent',

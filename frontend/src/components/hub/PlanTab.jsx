@@ -60,10 +60,10 @@ function Question({ q, record, write, readOnly }) {
               </div>
             ))}
           </div>
-          {!readOnly && !filled && !isYes && (q.none || !q.noUnknown) && (
+          {!readOnly && !filled && (q.none || (!isYes && !q.noUnknown)) && (
             <div className="flex flex-wrap gap-2">
               {q.none && <button type="button" className={quickButton} onClick={() => write(quickPath(q), 'none')}>{q.none}</button>}
-              {!q.noUnknown && <button type="button" className={quickButton} onClick={() => write(quickPath(q), 'unknown')}>I do not know</button>}
+              {!isYes && !q.noUnknown && <button type="button" className={quickButton} onClick={() => write(quickPath(q), 'unknown')}>I do not know</button>}
             </div>
           )}
         </>

@@ -93,6 +93,11 @@ test('"I do not know" finishes a question, but never stands in for a yes', () =>
   });
 });
 
+test('no permission can be answered with a quick button', () => {
+  const quick = cat.PLAN_QUESTIONS.filter((q) => q.none && q.fields.some((f) => ['consent', 'parentConsent'].includes(f.type)));
+  assert.deepEqual(quick.map((q) => q.id), ['H7'], 'only the social media check has a way round');
+});
+
 test('a minor cannot open the health questions alone, and no birthday counts as a minor', () => {
   const own = (r) => nested.setIn(r, ['playerCard', 'body', 'consent'], { agreed: true });
   assert.equal(plan.healthOpen(own(adult)), true);

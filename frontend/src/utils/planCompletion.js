@@ -34,9 +34,9 @@ export function fieldFilled(f, value) {
 
 /** '' | 'unknown' | 'none' */
 export function quickAnswer(q, record) {
-  // A yes is a yes. Nothing else may ever count as one.
-  if (q.fields.some((f) => ['consent', 'parentConsent'].includes(f.type))) return '';
   const v = getIn(record, quickPath(q));
+  // A yes is a yes. "I do not know" may never count as one.
+  if (q.fields.some((f) => ['consent', 'parentConsent'].includes(f.type)) && v !== 'none') return '';
   return v === 'unknown' || (v === 'none' && q.none) ? v : '';
 }
 
