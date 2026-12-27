@@ -746,7 +746,7 @@ Panos approved questions A1 to H9 (`DELIVERY COACH\HIGHLIGHTS MAKER\QUESTIONS_FO
 - `npm test` in `frontend/`: checks without a browser or Firebase. Run it before every push.
 - `firestore` rule tests not rerun: no Java on the tower, no rule changed.
 
-## Checkpoint 9: My college, a page for the parent, a page for the coach (2026-12-27, laptop, branch `college-page`)
+## Checkpoint 9: My college, a page for the parent, a page for the coach (2026-12-27, laptop, LIVE on main)
 - **Tab "My college"**, only for a player whose college road is started: `components/college/` (`CollegeTab`, `CollegePage`, `steps`, `parts`, `useMyCollege`), words and rules in `utils/college.js`. Seven steps, one "do this next".
 - **`/parent#<link>`** for the parent of a player under 18 (no login), **`/admin/college`** for the coach, **`/demo/college`** with a made-up player (`demoDoor.js`, talks to nobody).
 - **`services/college.js` is the only way out:** one address, the n8n workflow "College Door". It checks his Firebase login or the parent link on every call. The hub reads and writes no college data in Firestore, so `firestore.rules` did not change.
