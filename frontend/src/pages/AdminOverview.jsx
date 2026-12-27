@@ -245,6 +245,7 @@ export function AdminOverview() {
       <main className="max-w-5xl mx-auto px-4 sm:px-6 pt-7 sm:pt-9 space-y-6">
         <div className="flex flex-wrap items-baseline gap-3">
           <h1 className="text-2xl sm:text-3xl font-semibold">Players</h1>
+          <Button variant="secondary" size="sm" className="min-h-[40px]" onClick={() => navigate('/admin/college')}>College emails</Button>
           <StatusPill tone="brand">{active.length} registered</StatusPill>
           {readyCount > 0 && (
             <StatusPill tone="success">

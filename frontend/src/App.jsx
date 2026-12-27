@@ -13,6 +13,9 @@ import { ErrorBoundary } from './components/ui/ErrorBoundary';
 // his account page rarely — no reason to make him wait for either on a phone at a ground.
 const Account = lazy(() => import('./pages/Account').then((m) => ({ default: m.Account })));
 const AdminOverview = lazy(() => import('./pages/AdminOverview').then((m) => ({ default: m.AdminOverview })));
+const AdminCollege = lazy(() => import('./pages/AdminCollege').then((m) => ({ default: m.AdminCollege })));
+const ParentPage = lazy(() => import('./pages/ParentPage').then((m) => ({ default: m.ParentPage })));
+const CollegeDemo = lazy(() => import('./pages/CollegeDemo').then((m) => ({ default: m.CollegeDemo })));
 const AdminPlayerDetail = lazy(() => import('./pages/AdminPlayerDetail').then((m) => ({ default: m.AdminPlayerDetail })));
 
 /** Signed out -> the login screen. Signed in as the wrong kind of user -> their own home. */
@@ -52,6 +55,12 @@ function App() {
 
                 <Route path="/admin" element={<Protected adminOnly><AdminOverview /></Protected>} />
                 <Route path="/admin/player/:id" element={<Protected adminOnly><AdminPlayerDetail /></Protected>} />
+
+                <Route path="/admin/college" element={<Protected adminOnly><AdminCollege /></Protected>} />
+
+                {/* Open to everybody on purpose: the parent has only a secret link, and the demo holds a made-up player. */}
+                <Route path="/parent" element={<ParentPage />} />
+                <Route path="/demo/college" element={<CollegeDemo />} />
 
                 <Route path="*" element={<Navigate to="/login" replace />} />
               </Routes>

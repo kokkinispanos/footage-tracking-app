@@ -15,6 +15,7 @@ import { VerifyBanner } from '../components/dashboard/VerifyBanner';
 import { SectionNav } from '../components/dashboard/SectionNav';
 import { FOOTAGE_NAV, ABOUT_NAV } from '../components/dashboard/navItems';
 import { cn } from '../utils/cn';
+import { turnText } from '../utils/college';
 
 import { Section1FullGames } from '../components/dashboard/Section1FullGames';
 import { Section2TopClips } from '../components/dashboard/Section2TopClips';
@@ -28,6 +29,8 @@ import { SectionContact } from '../components/hub/SectionContact';
 import { SectionDeliverables } from '../components/hub/SectionDeliverables';
 import { SectionPlatforms } from '../components/hub/SectionPlatforms';
 import { PlanTab } from '../components/hub/PlanTab';
+import { CollegeTab } from '../components/college/CollegeTab';
+import { useMyCollege } from '../components/college/useMyCollege';
 
 /** Shown when a signed-in player has no record yet: an old account waiting to be linked. */
 function AwaitingRecord({ email, onLogout }) {
@@ -59,15 +62,17 @@ function AwaitingRecord({ email, onLogout }) {
  * gives up. The split is the one he already has in his head: the footage he sends us, and
  * everything else about him. The third holds the questions we used to ask one by one.
  */
-function Tabs({ tab, onTab, stats }) {
+function Tabs({ tab, onTab, stats, college }) {
   const buttons = [
     { key: 'footage', label: 'My footage', done: stats.footage.done, total: stats.footage.total },
     { key: 'about', label: 'About me', done: stats.hub.done, total: stats.hub.total },
     { key: 'plan', label: 'My game plan', done: stats.plan.done, total: stats.plan.total },
+    // Only for a player whose college road is started by the coach. Nobody else ever sees it.
+    ...(college.show ? [{ key: 'college', label: 'My college', done: college.view?.steps.filter((s) => s.done).length ?? 0, total: college.view?.steps.length ?? 7 }] : []),
   ];
 
   return (
-    <div className="flex gap-2 p-1 rounded-2xl bg-black/25 border border-white/[0.07]">
+    <div className={cn('gap-2 p-1 rounded-2xl bg-black/25 border border-white/[0.07]', buttons.length > 3 ? 'grid grid-cols-2 sm:flex' : 'flex')}>
       {buttons.map((b) => (
         <button
           key={b.key}
@@ -89,12 +94,25 @@ function Tabs({ tab, onTab, stats }) {
   );
 }
 
+/** One line above the tabs when his college road waits for him. */
+function CollegeNote({ college, hidden, onGo }) {
+  const turn = college.view && !college.view.stop && !hidden ? turnText(college.view) : null;
+  if (!turn?.mine) return null;
+  return (
+    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-brand/25 bg-brand/[0.06] p-4">
+      <p className="text-sm text-ink"><b className="font-semibold">My college:</b> {turn.title}</p>
+      <Button size="sm" className="min-h-[42px]" onClick={onGo}>Open my college</Button>
+    </div>
+  );
+}
+
 export function Dashboard() {
   const { user, logout, resendVerification, refreshUser } = useAuth();
   const { playerData, loading, notFound, saveStatus, updateSection } = usePlayer();
   const online = useOnlineStatus();
   const durable = useDurableOffline();
   const [tab, setTab] = useState('footage');
+  const college = useMyCollege(user, playerData?.identity?.dateOfBirth);
 
   // He took his health yes back. If another device was offline then and still sends an old
   // answer afterwards, it goes too. The promise was "we delete them".
@@ -173,9 +191,13 @@ export function Dashboard() {
 
         <NextStep playerData={playerData} onGo={goTo} />
 
-        <Tabs tab={tab} onTab={setTab} stats={stats} />
+        <CollegeNote college={college} hidden={tab === 'college'} onGo={() => setTab('college')} />
 
-        {tab === 'plan' ? (
+        <Tabs tab={tab} onTab={setTab} stats={stats} college={college} />
+
+        {tab === 'college' ? (
+          <CollegeTab college={college} record={playerData} email={user?.email} />
+        ) : tab === 'plan' ? (
           <div id="game-plan" className="scroll-mt-24"><PlanTab /></div>
         ) : tab === 'footage' ? (
           <div className="space-y-5">
@@ -197,7 +219,7 @@ export function Dashboard() {
       </main>
 
       {/* My game plan has its own list of topics at the top, so no bar there. */}
-      {tab !== 'plan' && (
+      {!['plan', 'college'].includes(tab) && (
         <SectionNav
           items={tab === 'footage' ? FOOTAGE_NAV : ABOUT_NAV}
           stats={stats}
