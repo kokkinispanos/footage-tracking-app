@@ -745,3 +745,10 @@ Panos approved questions A1 to H9 (`DELIVERY COACH\HIGHLIGHTS MAKER\QUESTIONS_FO
 - **Saving was rebuilt** (`utils/sectionSaver.js`, `outbox.js`, `sectionDiff.js`, `db.js savePlayerSection`): every save reads the newest record in a transaction and puts only his changes on top; a change stays in a queue until the server said yes; the queue is also kept on the phone (localStorage, one per tab) and sent the next time he opens the hub. Health answers are never written on the phone: offline they live in the open page only and the header says "keep this page open". Saying no to health replaces the whole block. Sign out waits for the last answers. Do not go back to `updateDoc` with whole lists: two devices erased each other's games that way.
 - `npm test` in `frontend/`: checks without a browser or Firebase. Run it before every push.
 - `firestore` rule tests not rerun: no Java on the tower, no rule changed.
+
+## Checkpoint 9: My college, a page for the parent, a page for the coach (2026-12-27, laptop, branch `college-page`)
+- **Tab "My college"**, only for a player whose college road is started: `components/college/` (`CollegeTab`, `CollegePage`, `steps`, `parts`, `useMyCollege`), words and rules in `utils/college.js`. Seven steps, one "do this next".
+- **`/parent#<link>`** for the parent of a player under 18 (no login), **`/admin/college`** for the coach, **`/demo/college`** with a made-up player (`demoDoor.js`, talks to nobody).
+- **`services/college.js` is the only way out:** one address, the n8n workflow "College Door". It checks his Firebase login or the parent link on every call. The hub reads and writes no college data in Firestore, so `firestore.rules` did not change.
+- `npm test` = 39 (`tests/college.test.mjs` walks the whole road in the demo). A preview domain is not in the door's list of allowed sites, so on a preview only the demo works.
+- Door, machine and how-to: `Desktop\Claude Code\DELIVERY COACH\COLLEGE SENDER`.
