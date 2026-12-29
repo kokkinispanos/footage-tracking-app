@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { authService } from '../services/auth';
+import { freshPass } from '../utils/freshPass';
 import { dbService } from '../services/db';
 import { flushAll, forgetAll } from '../utils/sectionSaver';
 
@@ -43,6 +44,7 @@ export function AuthProvider({ children }) {
         setLoading(false);
         return;
       }
+      await freshPass(fbUser);      // he may have confirmed his email since the last visit
       const admin = await authService.isAdmin(fbUser.uid);
       setUser(snapshot(fbUser));
       setIsAdmin(admin);
@@ -100,6 +102,8 @@ export function AuthProvider({ children }) {
     const current = authService.currentUser;
     if (!current) return;
     await current.reload();
+    // The pass first, the page second: the moment the page hears "confirmed" it writes with that pass.
+    await freshPass(current);
     // reload() mutates the SAME object, so handing it back to setState would change nothing
     // on screen. The snapshot is a new object, which is what makes React notice.
     setUser((previous) => {

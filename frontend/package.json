@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "test": "node --test tests/plan.test.mjs tests/saver.test.mjs tests/college.test.mjs",
+    "test": "node --test tests/plan.test.mjs tests/saver.test.mjs tests/college.test.mjs tests/freshpass.test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
